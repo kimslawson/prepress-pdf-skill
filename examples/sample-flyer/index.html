@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sample flyer: Letter with 0.125in bleed</title>
+<!--
+  Test page for the prepress-pdf skill. Page = 8.5 x 11 in trim + 0.125 in
+  bleed on every side = 8.75 x 11.25 in = 840 x 1080 CSS px (96 px/in).
+  Everything that reaches the paper edge extends 12 px past the trim line;
+  live content stays at least 52 px (40 px margin + 12 px bleed) inside.
+
+  It carries the traps the skill exists for, on purpose:
+  - Montserrat from Google Fonts (browsers get a variable font -> Type 3 in PDF)
+  - Nanum Gothic from Google Fonts ("i", period and comma drawn too low)
+  - a repeating SVG background (Chrome rasterizes it at 72 dpi)
+  - a transparent gradient fade (a PDF soft mask unless flattened)
+  - a blurred text-shadow (rasterized at 300 ppi)
+  - a 400 px wide photo stretched to the full width (about 46 ppi)
+
+  Render:  python3 prepress-pdf/scripts/render_pdf.py examples/sample-flyer/index.html out.pdf --width 8.5in --height 11in --bleed 0.125in --curves
+           (writes out.pdf, out-curves.pdf, out-bleed.pdf, out-bleed-curves.pdf)
+  Check:   python3 prepress-pdf/scripts/preflight.py out-bleed.pdf --trim 8.5x11 --bleed 0.125 --png proof.png
+-->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Nanum+Gothic:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; }
+  .page { width: 840px; height: 1080px; position: relative; overflow: hidden;
+          background: #1c1f4a url(stars.svg); background-size: 64px 64px;
+          font-family: 'Nanum Gothic', Helvetica, sans-serif; color: #fff; }
+  .photo { position: absolute; left: 0; top: 0; width: 840px; height: 440px; object-fit: cover; display: block; }
+  .fade { position: absolute; left: 0; top: 300px; width: 840px; height: 140px;
+          background: linear-gradient(180deg, rgba(28,31,74,0), #1c1f4a); }
+  .kicker { position: absolute; left: 52px; top: 52px; font: 800 18px Montserrat, sans-serif;
+            letter-spacing: .14em; text-shadow: 0 0 10px rgba(0,0,0,.7); }
+  h1 { position: absolute; left: 52px; right: 52px; top: 470px; margin: 0; text-align: center;
+       font: 900 96px/1 Montserrat, sans-serif; text-transform: uppercase;
+       text-shadow: 4px 6px 0 #e8505b; }
+  .when { position: absolute; left: 52px; right: 52px; top: 690px; text-align: center;
+          font: 800 34px Montserrat, sans-serif; color: #ffd166; }
+  .details { position: absolute; left: 52px; right: 52px; top: 770px; text-align: center;
+             font-size: 20px; line-height: 1.5; }
+  .foot { position: absolute; left: 0; bottom: 0; width: 840px; height: 160px; box-sizing: border-box;
+          padding: 36px 52px 52px; background: #e8505b; font-size: 16px; line-height: 1.5; }
+  .foot b { font-family: Montserrat, sans-serif; font-weight: 900; font-size: 22px; display: block; }
+</style>
+</head>
+<body>
+<div class="page">
+  <img class="photo" src="lowres-photo.jpg" alt="">
+  <div class="fade"></div>
+  <div class="kicker">THE SAMPLE SOCIETY PRESENTS</div>
+  <h1>Night Sky<br>Picnic</h1>
+  <div class="when">Saturday, June 12 · 7:30 PM</div>
+  <div class="details">Bring a blanket, a thermos and a friend.<br>Telescopes provided; it is free, and kids are welcome.</div>
+  <div class="foot"><b>Free admission</b>Rain date: June 13. Quiet hours begin at 10 PM; please pack out what you bring.</div>
+</div>
+</body>
+</html>

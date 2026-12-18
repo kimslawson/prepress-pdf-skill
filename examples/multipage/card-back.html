@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card back: 4x6 with 0.125in bleed</title>
+<!-- 4 x 6 in trim + 0.125 in bleed = 4.25 x 6.25 in = 408 x 600 CSS px. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; }
+  .page { width: 408px; height: 600px; box-sizing: border-box; padding: 48px; background: #ffd166;
+          font-family: Montserrat, sans-serif; color: #1c1f4a; display: flex; flex-direction: column; gap: 14px; }
+  h1 { margin: 0; font-weight: 900; font-size: 40px; line-height: 1; }
+  p { margin: 0; font-weight: 800; font-size: 16px; line-height: 1.4; }
+  .stars { margin-top: auto; height: 120px; margin-left: -48px; margin-right: -48px; margin-bottom: -48px;
+           background: #1c1f4a url(../sample-flyer/stars.svg); background-size: 64px 64px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>See you under the stars</h1>
+  <p>Card back for the multipage example: a different page size from the flyer, with its own bleed.</p>
+  <div class="stars"></div>
+</div>
+</body>
+</html>

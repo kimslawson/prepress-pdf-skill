@@ -1,0 +1,9 @@
+{
+  "about": "Three pages, three sizes, mixed bleed. Sizes are trim sizes; each source is built at trim + 2 x its bleed.",
+  "bleed": "0.125in",
+  "pages": [
+    {"source": "../sample-flyer/index.html", "width": "8.5in", "height": "11in"},
+    {"source": "card-back.html", "width": "4in", "height": "6in"},
+    {"source": "sticker.html", "width": "3in", "height": "3in", "bleed": "0"}
+  ]
+}

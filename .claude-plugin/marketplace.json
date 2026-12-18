@@ -1,0 +1,12 @@
+{
+  "name": "prepress-pdf-skill",
+  "description": "Prepress PDF: print-ready PDFs from HTML and Claude Design canvas boards",
+  "owner": { "name": "Kim Slawson", "url": "https://slawson.org" },
+  "plugins": [
+    {
+      "name": "prepress-pdf",
+      "source": "./",
+      "description": "Print-ready PDFs (embedded fonts or curves, trim and bleed) with preflight and a self-test"
+    }
+  ]
+}

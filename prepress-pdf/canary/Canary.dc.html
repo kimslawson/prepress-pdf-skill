@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>prepress-pdf canary, 4x6 with 0.125in bleed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&amp;family=Nanum+Gothic:wght@700&amp;display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Canary Block';font-weight:400;font-style:normal;src:url(__ASSET:CanaryBlock.woff2__) format('woff2')}
+body{margin:0}
+.stars{background-color:#1c1f4a;background-image:url(__ASSET:stars.svg__);background-size:64px 64px}
+</style>
+</helmet>
+<div class="stars" style="width: 408px; height: 600px; position: relative; overflow: hidden; color: #ffffff; font-family: 'Nanum Gothic', Helvetica, sans-serif">
+  <img src="__ASSET:lowres-photo.jpg__" alt="" style="position: absolute; left: 0; top: 0; width: 408px; height: 252px; object-fit: cover; display: block">
+  <div style="position: absolute; left: 0; top: 150px; width: 408px; height: 102px; background: linear-gradient(180deg, rgba(28,31,74,0) 0%, rgba(28,31,74,1) 100%)"></div>
+  <div style="position: absolute; left: 36px; top: 36px; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 12px; letter-spacing: 0.14em; text-shadow: 0 0 8px rgba(0,0,0,0.75)">PREPRESS-PDF SELF-TEST</div>
+  <div style="position: absolute; left: 36px; right: 36px; top: 262px; text-align: center; font-family: 'Canary Block', sans-serif; font-size: 64px; line-height: 64px; text-shadow: 3px 4px 0 #e8505b">CANARY</div>
+  <div style="position: absolute; left: 36px; right: 36px; top: 344px; text-align: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: 22px; color: #ffd166">4 x 6 POSTCARD + BLEED</div>
+  <div style="position: absolute; left: 36px; right: 36px; top: 390px; text-align: center; font-size: 14px; line-height: 1.5">This line is set in Nanum Gothic, whose i, period and comma sit too low.</div>
+  <div style="position: absolute; left: 0; bottom: 0; width: 408px; height: 110px; box-sizing: border-box; padding: 24px 36px 36px; background: #e8505b; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 13px; line-height: 1.4">If this card renders, every pass of the prepress pipeline ran against the current artifact renderer.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":408,"height":600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

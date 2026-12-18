@@ -1,0 +1,9 @@
+# Python 3.9+. Everything prepress-pdf needs; no command-line tools required.
+playwright>=1.40
+pymupdf>=1.24
+fonttools>=4.40
+brotli>=1.0
+pillow>=9.0
+# Then install the browser once (the same Chromium on macOS, Windows, Linux):
+#   python -m playwright install chromium
+# (Linux may also need: python -m playwright install --with-deps chromium)

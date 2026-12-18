@@ -1,0 +1,137 @@
+{
+  "about": "Expected results for the prepress-pdf canary. Update together with the compatibility table in SKILL.md.",
+  "checked": "2026-12-03",
+  "compat": {
+    "type_slug": "bcd2878f-a88d-4094-a616-8e39d8a5fd8a",
+    "type_release": "1796322467-5ee0",
+    "contract": "0.2.47",
+    "capture_js_sha256": "a8ff83675fd045f9a0afa83085094a1a0660a2841567af850e1f8978e1a81637",
+    "dc_runtime_js_sha256": "526b268ad0b6ee6a543783f01d8823348715de6c7d30d9bffb29702d8acb7818",
+    "canvas_json_v": 3,
+    "history": [
+      {
+        "date": "2026-12-03",
+        "type_release": "1796314028-47fe",
+        "capture_js_sha256": "423139e00c3db4557140d37500527735bad1c1493097a1feeb937a7d6556e09d",
+        "dc_runtime_js_sha256": "a79f1720c2fecccdbf2e230303d55ac4ad895ea87c0641825e46a5dd70095f4a",
+        "note": "first recorded; canary passed against the next release the same day"
+      }
+    ]
+  },
+  "board_markers": [
+    "<x-dc>",
+    "</x-dc>",
+    "<helmet>",
+    "data-dc-script",
+    "<script src=\"./support.js\"></script>",
+    "class Component extends DCLogic"
+  ],
+  "render": {
+    "args": [
+      "--width",
+      "4in",
+      "--height",
+      "6in",
+      "--bleed",
+      "0.125in",
+      "--curves"
+    ],
+    "stdout_must": [
+      "localized Google Fonts: \\['Montserrat', 'Nanum Gothic'\\]",
+      "expanded 1 repeating SVG background",
+      "flattened a transparent gradient",
+      "only \\d+ ppi at its printed size",
+      "fonts loaded: .*Canary Block.*Montserrat 800.*Montserrat 900.*Nanum Gothic 700"
+    ],
+    "stdout_must_not": [
+      "BROKEN IMAGES",
+      "FAILED "
+    ]
+  },
+  "files": {
+    "canary-bleed.pdf": {
+      "preflight": [
+        "--trim",
+        "4x6",
+        "--bleed",
+        "0.125"
+      ],
+      "fails": 1,
+      "must": [
+        "PASS  page = 4.0x6.0 trim \\+ 0.125 in bleed",
+        "TrimBox marks a 4.000 x 6.000 in trim",
+        "embedded subset: \\S+Montserrat-Black \\(CID TrueType\\)",
+        "embedded subset: \\S+CanaryBlock-Regular \\(CID TrueType\\)",
+        "FAIL  font NanumGothic",
+        "PASS  font CanaryBlock-Regular: baseline",
+        "WARN  render note: a photo merged"
+      ],
+      "must_not": [
+        "Type 3",
+        "tiling pattern",
+        "transparent gradient\\(s\\) stored",
+        "NOT embedded",
+        "Glyphless",
+        "canvas Export PDF"
+      ]
+    },
+    "canary-bleed-curves.pdf": {
+      "preflight": [
+        "--trim",
+        "4x6",
+        "--bleed",
+        "0.125"
+      ],
+      "fails": 0,
+      "must": [
+        "PASS  page = 4.0x6.0 trim \\+ 0.125 in bleed",
+        "no fonts",
+        "WARN  render note: a photo merged"
+      ],
+      "must_not": [
+        "embedded subset",
+        "Type 3",
+        "tiling pattern",
+        "transparent gradient\\(s\\) stored"
+      ]
+    },
+    "canary.pdf": {
+      "preflight": [
+        "--trim",
+        "4x6"
+      ],
+      "fails": 1,
+      "must": [
+        "PASS  page = 4.0x6.0 trim \\+ 0.0 in bleed",
+        "embedded subset: \\S+CanaryBlock-Regular",
+        "FAIL  font NanumGothic"
+      ],
+      "must_not": [
+        "Type 3",
+        "tiling pattern",
+        "transparent gradient\\(s\\) stored",
+        "TrimBox marks"
+      ]
+    },
+    "canary-curves.pdf": {
+      "preflight": [
+        "--trim",
+        "4x6"
+      ],
+      "fails": 0,
+      "must": [
+        "PASS  page = 4.0x6.0 trim \\+ 0.0 in bleed",
+        "no fonts"
+      ],
+      "must_not": [
+        "embedded subset"
+      ]
+    }
+  },
+  "canvas_export": {
+    "about": "Optional: the canary exported with the canvas's own Export PDF should match the known fingerprint.",
+    "must": [
+      "looks like a Claude Design canvas Export PDF"
+    ]
+  }
+}

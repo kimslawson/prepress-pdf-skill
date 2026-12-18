@@ -1,0 +1,12 @@
+{
+  "name": "prepress-pdf",
+  "displayName": "Prepress PDF",
+  "version": "0.1.0",
+  "description": "Turn an HTML page or Claude Design canvas board into print-ready PDFs (embedded fonts or curves, trim and bleed) with a preflight report and a self-test",
+  "author": { "name": "Kim Slawson", "url": "https://slawson.org" },
+  "homepage": "https://github.com/kimslawson/prepress-pdf-skill",
+  "repository": "https://github.com/kimslawson/prepress-pdf-skill",
+  "license": "MIT",
+  "keywords": ["print", "pdf", "prepress", "bleed", "fonts", "preflight"],
+  "skills": "./prepress-pdf"
+}
