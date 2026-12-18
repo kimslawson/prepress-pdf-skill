@@ -221,6 +221,14 @@ steps around it (getting the source, bleed, fonts, delivery) are Claude's.
      references and save each one (read_asset, or local copies you uploaded)
      as `blobs/<id>.<ext>`. `render_pdf.py` swaps them in and stops if one is
      missing or if the file still has `{{template}}` holes.
+   - `<sc-if value="{{ name }}">` blocks (a QR-code toggle, say): pass
+     `--set name=true` to keep one and `--set other=false` to drop one.
+   - A board that links a design system's stylesheets in its `<head>`
+     (`./ds/<folder>/styles.css`, fonts under `ds/<folder>/assets/fonts/`):
+     save those files too (`read_file` with `paths`), at the same relative
+     paths beside the `.dc.html`. The script keeps the links and loads the
+     fonts from disk. A missing font file shows as a `FAILED ...
+     ERR_FILE_NOT_FOUND` line, harmless only if nothing uses that face.
    - Plain HTML: use it directly.
    - Only a PDF exists (no source): run preflight, explain what it shows,
      and offer to rebuild from source. A flattened PDF cannot be repaired.
@@ -245,6 +253,14 @@ steps around it (getting the source, bleed, fonts, delivery) are Claude's.
    the HTML must be built at the bleed size). It:
    - replaces Google Fonts links with the static TTF files (browsers get
      variable WOFF2, which Chrome embeds as Type 3 fonts);
+   - fixes local `@font-face` fonts (uploaded fonts, a design system's fonts;
+     inline `<style>` or linked stylesheets with one level of `@import`) the
+     same way, via `fix_fonts.py`. A static CFF font (most `.otf`) is
+     converted to TrueType outlines. A variable font gets one static instance
+     per combination the page uses: each text element's computed weight,
+     `font-stretch`, size (as `opsz` under `font-optical-sizing: auto`), style
+     and `font-variation-settings`, clamped to the font's axes. The log lists
+     each conversion and instance ("static instance: … wght=800 wdth=75 opsz=96");
    - expands every repeating SVG background into tiled inline vector shapes
      (Chrome otherwise rasterizes CSS `background-image` tiles and SVG
      `<pattern>` fills at 72 dpi, and spaces them 2 px off);
@@ -261,7 +277,8 @@ steps around it (getting the source, bleed, fonts, delivery) are Claude's.
      then writes `OUT.pdf` cropped to the trim (same pixels, outer bleed cut
      off). `--curves` outlines the bleed render and crops that the same way.
    Check its output: every font family the design uses must appear under
-   "fonts loaded", and nothing under "BROKEN IMAGES".
+   "fonts loaded" (instances show as "PP <family> N"), nothing under
+   "BROKEN IMAGES", and preflight must list no Type 3 font.
 
 5. **Preflight** each PDF (bleed files with `--trim W x H --bleed B`, trimmed
    files with `--trim` only). Run the bleed vector PDF with `--png`, then look at the proof. Zoom
@@ -320,7 +337,16 @@ steps around it (getting the source, bleed, fonts, delivery) are Claude's.
 
 - **Canvas Export PDF**: one flattened JPEG at 288 ppi plus a "Glyphless"
   text layer, at the artboard's size. Search works, fonts do not exist.
-- **Type 3 fonts**: come from variable fonts. Use static instances.
+- **Type 3 fonts**: Chrome makes them from any variable font and from static
+  fonts with CFF (PostScript) outlines, i.e. most `.otf` files. They carry no
+  real font program: some RIPs choke, and `outline_pdf.py` reports "SKIPPED …
+  glyphs in unreadable fonts". `render_pdf.py` fixes both kinds for Google and
+  local fonts. If preflight still shows Type 3, the font came from somewhere
+  the script cannot see (a `data:` URL, a stylesheet not on disk, a font
+  loaded by script): save it as a local file named in `@font-face` and render
+  again. Instances follow the browser's computed values, so `opsz` tracks the
+  font size as automatic optical sizing does; text inside SVG and `::before`
+  / `::after` content is not instanced.
 - **Repeating backgrounds**: rasterized at 72 dpi unless expanded (step 4).
   `pdfimages -list` does not show them; preflight finds them as tiling
   patterns that hold images.

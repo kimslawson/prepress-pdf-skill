@@ -26,6 +26,7 @@ For one HTML page (or a Claude Design canvas artboard), up to four PDFs:
 |---|---|---|
 | Flattened exports | some tools' PDF export renders the page to a single JPEG plus an invisible "Glyphless" text layer | render from source with headless Chrome instead |
 | Variable fonts | Google Fonts gives browsers variable WOFF2 files, which Chrome's PDF backend embeds as **Type 3** fonts, a common RIP complaint | fetch Google's static TTF instances and use those |
+| Local `.otf` and variable fonts | an uploaded or design-system font with CFF outlines (most `.otf`), or any local variable font, is also embedded as **Type 3**, and outlining skips its glyphs | convert CFF fonts to TrueType outlines, and build one static instance per weight, width, optical size and style the page uses |
 | Repeating backgrounds | CSS `background-image` tiles and SVG `<pattern>` fills are rasterized at **72 dpi**, tiled 2 px apart, and hidden from `pdfimages -list` | expand each repeating SVG background into inline vector tiles before printing; preflight detects image-filled tiling patterns |
 | Transparent gradients | a fade or scrim with transparent stops becomes a PDF **luminosity soft mask**; Preview and Chrome draw it fine, but Affinity draws a solid box and pdf.js draws magenta | flattened by default: captured with what's beneath at 300 ppi into one opaque image (`--keep-transparency` to skip); preflight WARNs about any left |
 | Effects | CSS `filter` and blurred `text-shadow` are rasterized (at 300 ppi) | reported by preflight so nothing is a surprise |

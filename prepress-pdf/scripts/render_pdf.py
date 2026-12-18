@@ -30,6 +30,8 @@ Usage, several pages (sizes may differ), merged into one PDF in the order given:
       [--keep-transparency]  skip flattening (see below)
       [--ppi N]       minimum resolution for flattened regions, default 300; rounded
                       up to a whole multiple of 96 (300 gives 384) so edges stay crisp
+      [--set NAME=true|false]  keep or drop <sc-if value="{{ NAME }}"> blocks
+                      in a .dc.html (repeat for each); applies to every page
 
 Transparent gradients (fades) are flattened by default: each is captured with
 what lies beneath it at --ppi and replaced by an opaque image. Left alone,
@@ -37,13 +39,21 @@ Chrome writes them as PDF luminosity soft masks, which Affinity, pdf.js and
 some RIPs render as solid boxes or magenta.
 
 Notes
-- A .dc.html file is unwrapped: the <x-dc> content and its <helmet> styles are
-  kept, the DC runtime script is dropped. Template holes ({{...}}) cannot be
-  filled outside the runtime, so the script stops if it finds any.
+- A .dc.html file is unwrapped: the <x-dc> content, its <helmet> styles and
+  the stylesheet <link>s in its <head> (a design system's fonts and tokens,
+  resolved beside the file) are kept, the DC runtime script is dropped.
+  Template holes ({{...}}) cannot be filled outside the runtime, so the script
+  stops if it finds any, except <sc-if> blocks named with --set.
+- Local web fonts are fixed so Chrome embeds them as CID TrueType, not Type 3
+  (fix_fonts.py): static CFF fonts (most .otf) are converted to TrueType
+  outlines, and each variable font gets one static instance per weight, width,
+  optical size and style the page actually uses.
 - Network (Google Fonts) goes through HTTPS_PROXY when set.
 """
 from __future__ import annotations
 import argparse, asyncio, json, math, os, pathlib, re, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fix_fonts
 
 EXPAND_JS = r"""
 (svgs) => {
@@ -150,7 +160,15 @@ FLATTEN_REPLACE_JS = r"""
 """
 
 
-def unwrap_dc(src: str) -> str:
+def resolve_sc_if(body: str, values: dict) -> str:
+    """Keep or drop <sc-if value="{{ name }}"> blocks named with --set."""
+    for name, val in values.items():
+        pat = re.compile(r'<sc-if\s+value="\{\{\s*' + re.escape(name) + r'\s*\}\}"[^>]*>(.*?)</sc-if>', re.S)
+        body = pat.sub((lambda m: m.group(1)) if val else "", body)
+    return body
+
+
+def unwrap_dc(src: str, sets: dict | None = None) -> str:
     m = re.search(r"<x-dc>(.*)</x-dc>", src, re.S)
     if not m:
         return src  # plain HTML
@@ -160,13 +178,104 @@ def unwrap_dc(src: str) -> str:
     if hm:
         helmet = hm.group(1)
         body = body.replace(hm.group(0), "")
+    body = resolve_sc_if(body, sets or {})
     if "{{" in body:
         holes = sorted(set(re.findall(r"\{\{\s*([^}]+?)\s*\}\}", body)))
         sys.exit(f"Template holes found, render them first: {holes[:10]}")
     lang = re.search(r'<html[^>]*lang="([^"]+)"', src)
     title = re.search(r"<title>(.*?)</title>", src, re.S)
+    head = re.search(r"<head>(.*?)</head>", src, re.S)
+    # design-system stylesheets (fonts, tokens); relative hrefs resolve via the <base> render_one adds
+    links = "".join(re.findall(r"<link[^>]+rel=[\"']?stylesheet[^>]*>", head.group(1) if head else "", re.I))
     return (f'<!doctype html><html lang="{lang.group(1) if lang else "en"}"><head><meta charset="utf-8">'
-            f'<title>{title.group(1) if title else "print"}</title>{helmet}</head><body>{body}</body></html>')
+            f'<title>{title.group(1) if title else "print"}</title>{links}{helmet}</head><body>{body}</body></html>')
+
+
+def fix_local_fonts(html: str, base_uri: str, work: pathlib.Path):
+    """Convert static CFF fonts now; return the variable faces to instance at render time.
+
+    Chrome embeds both kinds as Type 3 (no real font program; some RIPs choke and
+    outline_pdf.py cannot read them). Google Fonts are already static TTFs here."""
+    fdir = work / "fonts"; fdir.mkdir(exist_ok=True)
+    css, variable, seen = [], [], set()
+    for f in fix_fonts.collect_faces(html, base_uri):
+        key = (f["family"], f["path"], f["weight"], f["stretch"], f["style"])
+        if key in seen:
+            continue
+        seen.add(key)
+        k = fix_fonts.kind(f["path"])
+        if k == "cff":
+            tt = fix_fonts.convert_cff(f["path"], fdir)
+            w = " ".join(str(int(x)) for x in sorted(set(f["weight"])))
+            st = " ".join(f"{x:g}%" for x in sorted(set(f["stretch"])))
+            css.append(f"@font-face{{font-family:'{f['family']}';src:url('{tt.as_uri()}');"
+                       f"font-weight:{w};font-stretch:{st};font-style:{f['style']}}}")
+            print(f"converted CFF font to TrueType outlines: {f['family']} ({pathlib.Path(f['path']).name})")
+        elif k == "variable":
+            f["axes"] = fix_fonts.axes(f["path"]); variable.append(f)
+    if css:  # a later @font-face with the same descriptors wins
+        html = html.replace("</head>", "<style>" + "".join(css) + "</style></head>", 1)
+    return html, variable
+
+
+MARK_JS = r"""
+(fams) => {
+  // text elements set in a variable font: report what the browser computed
+  const out = []; let i = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const cs = getComputedStyle(el);
+    const fam = cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
+    if (!fams.includes(fam.toLowerCase())) continue;
+    el.setAttribute('data-pp-font', i);
+    out.push({i: i++, fam, w: parseFloat(cs.fontWeight), s: parseFloat(cs.fontStretch) || 100,
+              size: parseFloat(cs.fontSize), style: cs.fontStyle.split(' ')[0],
+              osz: cs.fontOpticalSizing, fvs: cs.fontVariationSettings});
+  }
+  return out;
+}
+"""
+
+APPLY_JS = r"""
+(a) => {
+  for (const [i, fam] of Object.entries(a)) {
+    const el = document.querySelector(`[data-pp-font="${i}"]`);
+    el.style.fontFamily = `'${fam}', ` + getComputedStyle(el).fontFamily;
+    el.style.fontVariationSettings = 'normal'; el.style.fontSynthesis = 'none';
+  }
+}
+"""
+
+
+def instance_variable_fonts(marks, variable, work: pathlib.Path):
+    """Group marked elements by the axis location the browser used; build one static instance each."""
+    fdir = work / "fonts"; fdir.mkdir(exist_ok=True)
+    combos, assign, css = {}, {}, []
+    def pick(m):
+        cands = [f for f in variable if f["family"].lower() == m["fam"].lower()]
+        def fits(f):
+            return ((f["style"] == "normal") == (m["style"] == "normal")
+                    and f["weight"][0] <= m["w"] <= f["weight"][1] and f["stretch"][0] <= m["s"] <= f["stretch"][1])
+        return next((f for f in cands if fits(f)), cands[0])
+    for m in marks:
+        f = pick(m); ax = f["axes"]
+        loc = {t: d for t, (lo, d, hi) in ax.items()}
+        clamp = lambda t, v: max(ax[t][0], min(ax[t][2], v))
+        if "wght" in ax: loc["wght"] = clamp("wght", m["w"])
+        if "wdth" in ax: loc["wdth"] = clamp("wdth", m["s"])
+        if "opsz" in ax and m["osz"] != "none": loc["opsz"] = clamp("opsz", m["size"])
+        if "ital" in ax: loc["ital"] = 1 if m["style"] == "italic" else 0
+        for tag, val in re.findall(r"[\"']([a-zA-Z0-9]{4})[\"']\s+(-?[\d.]+)", m["fvs"] or ""):
+            if tag in ax: loc[tag] = clamp(tag, float(val))
+        key = (f["path"], tuple(sorted((t, round(v, 2)) for t, v in loc.items())), m["style"])
+        if key not in combos:
+            fam = f"PP {f['family']} {len(combos) + 1}"
+            path = fix_fonts.instance(f["path"], loc, fam, fdir)
+            combos[key] = fam
+            css.append(fix_fonts.face_css(fam, path, int(m["w"]), m["s"], m["style"]))
+            print(f"static instance: {f['family']} " + " ".join(f"{t}={v:g}" for t, v in sorted(loc.items())))
+        assign[str(m["i"])] = combos[key]
+    return assign, "".join(css)
 
 
 def localize_google_fonts(html: str, work: pathlib.Path) -> str:
@@ -320,7 +429,7 @@ async def flatten_transparency(pg, ppi: int):
 
 
 async def render(html_path: pathlib.Path, out: pathlib.Path, w: str, h: str, wait_ms: int, svgs: dict,
-                 flatten: bool = True, ppi: int = 300):
+                 flatten: bool = True, ppi: int = 300, variable=None, work: pathlib.Path | None = None):
     from playwright.async_api import async_playwright
     async with async_playwright() as p:
         b = await launch_browser(p)
@@ -336,6 +445,14 @@ async def render(html_path: pathlib.Path, out: pathlib.Path, w: str, h: str, wai
         await pg.goto(html_path.as_uri(), wait_until="networkidle")
         await pg.evaluate("document.fonts.ready")
         await pg.evaluate("""Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })))""")
+        if variable:
+            marks = await pg.evaluate(MARK_JS, sorted({f["family"].lower() for f in variable}))
+            if marks:
+                assign, css = instance_variable_fonts(marks, variable, work)
+                await pg.add_style_tag(content=css)
+                await pg.evaluate(APPLY_JS, assign)
+                await pg.evaluate("Promise.all([...document.fonts].map(f => f.load().catch(() => 0)))")
+                await pg.evaluate("document.fonts.ready")
         n = await pg.evaluate(EXPAND_JS, svgs)
         if n:
             print(f"expanded {n} repeating SVG background(s) into vector tiles")
@@ -369,8 +486,9 @@ def render_one(source: pathlib.Path, out: pathlib.Path, width: str, height: str,
     NOTES.clear()
     src = source.read_text(encoding="utf-8")
     work = pathlib.Path(tempfile.mkdtemp())
-    html = resolve_blobs(unwrap_dc(src), pathlib.Path(a.blobs) if a.blobs else None)
+    html = resolve_blobs(unwrap_dc(src, getattr(a, "sets", {})), pathlib.Path(a.blobs) if a.blobs else None)
     html = localize_google_fonts(html, work)
+    html, variable = fix_local_fonts(html, source.resolve().parent.as_uri() + "/", work)
     page_css = f"<style>@page{{size:{width} {height};margin:0}}html,body{{margin:0;padding:0}}</style>"
     src_dir = source.resolve().parent
     base = f'<base href="{src_dir.as_uri()}/">'  # keep relative asset paths working
@@ -388,7 +506,8 @@ def render_one(source: pathlib.Path, out: pathlib.Path, width: str, height: str,
         f = (src_dir / ref).resolve()
         if f.is_file():
             svgs[f.as_uri()] = f.read_text(encoding="utf-8")
-    asyncio.run(render(tmp, out, width, height, a.wait_ms, svgs, flatten=not a.keep_transparency, ppi=a.ppi))
+    asyncio.run(render(tmp, out, width, height, a.wait_ms, svgs, flatten=not a.keep_transparency, ppi=a.ppi,
+                       variable=variable, work=work))
     return list(NOTES)
 
 
@@ -425,7 +544,13 @@ def main():
     ap.add_argument("--keep-transparency", action="store_true",
                     help="do not flatten transparent gradients into images (they become PDF soft masks)")
     ap.add_argument("--ppi", type=int, default=300, help="minimum ppi for flattened regions (default 300, rounded up to a multiple of 96)")
+    ap.add_argument("--set", action="append", default=[], metavar="NAME=true|false",
+                    help="keep (true) or drop (false) <sc-if value=\"{{ NAME }}\"> blocks in .dc.html sources")
     a = ap.parse_args()
+    a.sets = {}
+    for kv in a.set:
+        k, _, v = kv.partition("=")
+        a.sets[k.strip()] = v.strip().lower() in ("1", "true", "yes", "on")
     multi = bool(a.page or a.manifest)
     if len(a.args) != (1 if multi else 2):
         ap.error("expected OUT with --page/--manifest, or INPUT OUT for one page")

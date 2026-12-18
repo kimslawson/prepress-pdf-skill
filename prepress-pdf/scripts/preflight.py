@@ -141,7 +141,7 @@ def main():
         elif not emb:
             say("FAIL", f"font NOT embedded: {name} ({label})")
         elif label == "Type 3":
-            say("WARN", f"Type 3 font {name}: some RIPs choke; re-render with static TTF/OTF fonts")
+            say("WARN", f"Type 3 font {name}: some RIPs choke and outline_pdf.py cannot read it; Chrome makes these from variable fonts and CFF (.otf) fonts, which render_pdf.py converts, so check where this one came from")
         else:
             say("PASS", f"embedded{' subset' if sub else ''}: {name} ({label})")
 
