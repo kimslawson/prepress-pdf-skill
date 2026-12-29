@@ -316,6 +316,21 @@ steps around it (getting the source, bleed, fonts, delivery) are Claude's.
 - **Transparent gradients** become luminosity soft masks: Affinity draws a
   solid box, pdf.js (the artifact viewer) magenta, while Preview and Chrome
   look fine. Flattened by default; preflight WARNs if any remain.
+- **Several fades on one photo, or fades inside a `transform`**: both used to
+  slip past the flattener. It now searches again after each replacement (the
+  image it inserts shifts every later element's place in document order, so a
+  list made up front pointed at the wrong elements and left most fades as soft
+  masks), and it sizes each replacement in its parent's own CSS pixels, so a
+  `scale()` on an ancestor no longer blows the image up past the page edge.
+  Rotate and skew transforms are not handled. After rendering, check that
+  preflight reports no soft masks and that no image's bbox
+  (`page.get_image_info()`) lies outside the page.
+- **Building a print layer to drop onto a template PDF**: render the layer at
+  its own size (1 CSS px per final pt, so a 1746 x 2610 pt poster renders at
+  18.1875 x 27.1875 in) and let `show_pdf_page` scale it into place. Vectors
+  stay vectors and flattened images keep their full resolution; raise `--ppi`
+  (for example 400, which renders at 480 and lands at 360 after the 4/3 scale)
+  to make up for the enlargement.
 - **Hairline around flattened images**: at a fractional device scale (300 ppi
   is 3.125x) element edges land on half pixels and the capture picks up a
   one-pixel gray edge. `render_pdf.py` captures at a whole-number scale

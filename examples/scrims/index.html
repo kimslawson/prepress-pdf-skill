@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scrims regression page</title>
+<style>
+  /* 4 x 6 in page = 384 x 576 CSS px. The layout is drawn at 288 x 432 and
+     scaled up by 4/3, the way a print layer built in points is often placed.
+     Each card has a photo and TWO transparent scrims, so this page checks that
+     every scrim gets flattened (not just the first) and that the flattened
+     images land in place under a transform. */
+  html, body { margin: 0; background: #f6ecd7; }
+  .page { position: relative; width: 288px; height: 432px; overflow: hidden;
+          transform: scale(1.3333333); transform-origin: 0 0; font-family: sans-serif; }
+  .card { position: absolute; left: 18px; width: 252px; height: 186px; overflow: hidden; background: #1c1b1a; }
+  .card img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scrim { position: absolute; left: 0; right: 0; height: 70px; }
+  .top { top: 0; background: linear-gradient(to bottom, rgba(28,27,26,.86), rgba(28,27,26,0)); }
+  .bot { bottom: 0; background: linear-gradient(to top, rgba(28,27,26,.86), transparent); }
+  .t { position: absolute; left: 10px; color: #ecebe7; font-weight: 700; font-size: 18px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="card" style="top:20px">
+    <img src="../sample-flyer/lowres-photo.jpg" alt="">
+    <div class="scrim top"></div><div class="t" style="top:8px">Top scrim</div>
+    <div class="scrim bot"></div><div class="t" style="bottom:8px">Bottom scrim</div>
+  </div>
+  <div class="card" style="top:226px">
+    <img src="../sample-flyer/lowres-photo.jpg" alt="">
+    <div class="scrim top"></div><div class="t" style="top:8px">Second card</div>
+    <div class="scrim bot"></div><div class="t" style="bottom:8px">Second bottom</div>
+  </div>
+</div>
+</body>
+</html>

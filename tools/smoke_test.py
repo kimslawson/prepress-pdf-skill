@@ -80,6 +80,20 @@ def main():
     expect(len(re.findall(r"^FAIL", mt, re.M)) == 1 and "FAIL  font NanumGothic" in mt, "multi-page: only the planted font FAIL")
     expect("tiling pattern" not in mt, "multi-page: SVG tiles expanded on every page")
 
+    # several scrims per photo, inside a scale() transform: every one must be
+    # flattened, and every flattened image must land inside the page
+    rc, log = run(S / "render_pdf.py", ROOT / "examples/scrims/index.html", OUT / "scrims.pdf",
+                  "--width", "4in", "--height", "6in")
+    (OUT / "scrims-render.log").write_text(log, encoding="utf-8")
+    expect(rc == 0 and log.count("flattened a transparent gradient") == 4, "all four scrims flattened")
+    sc = pf("scrims.pdf", "--trim", "4x6")
+    expect("transparent gradient(s) stored" not in sc, "scrims: no soft masks left")
+    import pymupdf
+    pg = pymupdf.open(str(OUT / "scrims.pdf"))[0]
+    off = [i["bbox"] for i in pg.get_image_info()
+           if i["bbox"][0] < -1 or i["bbox"][1] < -1 or i["bbox"][2] > pg.rect.width + 1 or i["bbox"][3] > pg.rect.height + 1]
+    expect(not off, "scrims: flattened images placed inside the page under scale()")
+
     rc, text = run(S / "canary.py", "local", "--out", OUT / "canary")
     (OUT / "canary.txt").write_text(text, encoding="utf-8")
     expect(rc == 0 and "CANARY PASSED" in text, "offline canary passed")

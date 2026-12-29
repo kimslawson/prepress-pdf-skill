@@ -148,9 +148,14 @@ FLATTEN_REPLACE_JS = r"""
   const el = all[t.i];
   const op = el.offsetParent || document.body;
   const o = op.getBoundingClientRect();
+  // t.rect is in viewport pixels; left/top/width/height are in the offset
+  // parent's own CSS pixels. They differ when an ancestor has a transform such
+  // as scale(): divide by the parent's on-screen scale so the image lands in place.
+  const sx = op.offsetWidth ? o.width / op.offsetWidth : 1;
+  const sy = op.offsetHeight ? o.height / op.offsetHeight : 1;
   const img = document.createElement('img');
   img.src = src; img.alt = '';
-  img.style.cssText = `position:absolute;display:block;margin:0;left:${t.rect.x - scrollX - o.left - op.clientLeft}px;top:${t.rect.y - scrollY - o.top - op.clientTop}px;width:${t.rect.width}px;height:${t.rect.height}px`;
+  img.style.cssText = `position:absolute;display:block;margin:0;left:${(t.rect.x - scrollX - o.left) / sx - op.clientLeft}px;top:${(t.rect.y - scrollY - o.top) / sy - op.clientTop}px;width:${t.rect.width / sx}px;height:${t.rect.height / sy}px`;
   el.after(img);
   el.style.backgroundImage = 'none';
   el.style.background = 'none';
@@ -408,8 +413,15 @@ async def flatten_transparency(pg, ppi: int):
     """Replace transparent-gradient layers with opaque images captured at `ppi`."""
     import base64, io
     from PIL import Image
-    targets = await pg.evaluate(FLATTEN_FIND_JS)
-    for t in targets:
+    # Re-find after each replacement: inserting the replacement <img> shifts the
+    # document-order index of every later element, so indices from one up-front
+    # pass point at the wrong elements after the first flatten.
+    done = 0
+    while True:
+        targets = await pg.evaluate(FLATTEN_FIND_JS)
+        if not targets or done > 500:
+            break
+        t = targets[0]; done += 1
         await pg.evaluate(FLATTEN_HIDE_JS, t)
         png = await pg.screenshot(clip=t["rect"], full_page=True, animations="disabled")
         im = Image.open(io.BytesIO(png)).convert("RGB")
@@ -425,7 +437,7 @@ async def flatten_transparency(pg, ppi: int):
                        f"its image is upsampled to {ppi} ppi but has no more detail than before")
                 NOTES.append(msg)
                 print("  NOTE:", msg)
-    return len(targets)
+    return done
 
 
 async def render(html_path: pathlib.Path, out: pathlib.Path, w: str, h: str, wait_ms: int, svgs: dict,
