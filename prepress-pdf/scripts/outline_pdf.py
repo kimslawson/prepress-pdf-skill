@@ -28,6 +28,7 @@ from __future__ import annotations
 import io, sys
 import pymupdf
 from fontTools.ttLib import TTFont
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.basePen import BasePen
 
 
@@ -139,15 +140,43 @@ def pick_font(fonts, name, chars, size=None, direction=(1, 0)):
     return min(cands, key=fit_err)[1]
 
 
-def v_scale(t):
-    """Vertical-to-horizontal size ratio of a trace span. A trace's "size" follows the
-    horizontal scale of the text matrix (so text squeezed with Tz or scaleX() reports a
-    smaller size), while its character boxes keep the full em height. Unscaled text gives 1."""
-    hs = [ch[3][3] - ch[3][1] for ch in t["chars"] if ch[3][3] > ch[3][1]]
-    if not hs or t["size"] <= 0:
+def ink_boxes(page):
+    """(x, y) of each glyph origin -> its ink box, from MuPDF's accurate glyph boxes.
+    These follow the full text matrix in every PyMuPDF version."""
+    out = {}
+    raw = page.get_text("rawdict", flags=pymupdf.TEXT_ACCURATE_BBOXES)
+    for b in raw["blocks"]:
+        for l in b.get("lines", []):
+            for sp in l["spans"]:
+                for ch in sp["chars"]:
+                    out[(round(ch["origin"][0], 1), round(ch["origin"][1], 1))] = ch["bbox"]
+    return out
+
+
+def v_scale(t, tt, s, boxes):
+    """Vertical-to-horizontal scale of a trace span. A trace's "size" follows the horizontal
+    scale of the text matrix, so text squeezed with Tz or scaleX() reports a smaller size and
+    would be outlined short. Compare each glyph's ink height on the page with its height in
+    the font at that size; unscaled text gives 1."""
+    c, sn = t["dir"]
+    if abs(sn) > 0.01:
         return 1.0
-    k = sorted(hs)[len(hs) // 2] / t["size"]
-    return 1.0 if abs(k - 1) < 0.003 else k
+    gs, order = tt.getGlyphSet(), tt.getGlyphOrder()
+    ks = []
+    for ch in t["chars"]:
+        box = boxes.get((round(ch[2][0], 1), round(ch[2][1], 1)))
+        if box is None or not (0 <= ch[1] < len(order)):
+            continue
+        bp = BoundsPen(gs); gs[order[ch[1]]].draw(bp)
+        if not bp.bounds or bp.bounds[3] - bp.bounds[1] < 50:
+            continue
+        ks.append((box[3] - box[1]) / ((bp.bounds[3] - bp.bounds[1]) * s))
+        if len(ks) >= 7:
+            break
+    if not ks:
+        return 1.0
+    k = sorted(ks)[len(ks) // 2]
+    return 1.0 if abs(k - 1) < 0.01 else k
 
 
 def outline(src, dst):
@@ -155,6 +184,7 @@ def outline(src, dst):
     doc = pymupdf.open(src)
     for page in doc:
         fonts = embedded_fonts(doc, page)
+        boxes = ink_boxes(page)
         shape = page.new_shape()
         drawn = skipped = 0
         for t in page.get_texttrace():
@@ -167,7 +197,7 @@ def outline(src, dst):
             gs, order = tt.getGlyphSet(), tt.getGlyphOrder()
             s = t["size"] / tt["head"].unitsPerEm
             c, sn = t["dir"]
-            ky = v_scale(t)
+            ky = v_scale(t, tt, s, boxes)
             col = tuple(t["color"])[:3] if t.get("color") is not None else (0, 0, 0)
             for ch in t["chars"]:
                 gid, (ox, oy) = ch[1], ch[2]

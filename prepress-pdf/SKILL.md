@@ -376,8 +376,10 @@ steps around it (getting the source, bleed, fonts, delivery) are Claude's.
   and then by how well its advance widths explain the glyph spacing; matching
   the first prefix drew whole lines in the wrong instance.
 - **Squeezed text** (`scaleX()`, `Tz`): a trace reports the horizontal size
-  only. `outline_pdf.py` takes the vertical size from the character boxes, so
-  outlined squeezed text keeps its height instead of coming out short and wide.
+  only, and older PyMuPDF (1.26, the newest for Python 3.9) sizes trace character
+  boxes from it too. `outline_pdf.py` compares MuPDF's ink-accurate glyph boxes
+  with the glyphs' heights in the font, so outlined squeezed text keeps its height
+  instead of coming out short and wide, in every PyMuPDF version.
 - **Outlining draws text on top**: anything originally layered over text ends
   up under it. Check the proof.
 - **CMYK**: this pipeline outputs RGB. Office and digital presses convert fine;
