@@ -94,6 +94,23 @@ def main():
            if i["bbox"][0] < -1 or i["bbox"][1] < -1 or i["bbox"][2] > pg.rect.width + 1 or i["bbox"][3] > pg.rect.height + 1]
     expect(not off, "scrims: flattened images placed inside the page under scale()")
 
+    # many instances of one family (names cut short in text traces) and squeezed text:
+    # the outlined copy must match the vector PDF glyph for glyph
+    rc, log = run(S / "render_pdf.py", ROOT / "examples/instances/index.html", OUT / "instances.pdf",
+                  "--width", "4in", "--height", "6in", "--curves")
+    (OUT / "instances-render.log").write_text(log, encoding="utf-8")
+    expect(rc == 0 and (OUT / "instances-curves.pdf").exists(), "instances page rendered and outlined")
+    if rc == 0 and (OUT / "instances-curves.pdf").exists():
+        import pymupdf
+        from PIL import Image, ImageChops, ImageFilter
+        def png(f):
+            pix = pymupdf.open(str(OUT / f))[0].get_pixmap(dpi=150)
+            return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+        a, b = png("instances.pdf"), png("instances-curves.pdf")
+        d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 120 else 0)
+        solid = d.filter(ImageFilter.MinFilter(3)).histogram()[255]   # anti-aliasing fringes erode away
+        expect(solid == 0, f"outlined text matches the vector PDF ({solid} px differ)")
+
     rc, text = run(S / "canary.py", "local", "--out", OUT / "canary")
     (OUT / "canary.txt").write_text(text, encoding="utf-8")
     expect(rc == 0 and "CANARY PASSED" in text, "offline canary passed")

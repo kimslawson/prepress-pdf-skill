@@ -370,7 +370,14 @@ steps around it (getting the source, bleed, fonts, delivery) are Claude's.
 - **Linear gradients** stay vector (smooth shading). No action needed.
 - **Nanum Gothic (Google Fonts build)**: `i`, period and comma sit 5 to 6% of
   the em too low. Narrow letters show it ("artist" reads "artjst").
-- **PyMuPDF text traces** cut font names at 24 characters; match by prefix.
+- **PyMuPDF text traces** cut font names at 24 characters, so with ten or more
+  instances of one family "...-Grotesque-10" arrives as "...-Grotesque-1".
+  `outline_pdf.py` picks among the prefix matches by each font's ToUnicode map
+  and then by how well its advance widths explain the glyph spacing; matching
+  the first prefix drew whole lines in the wrong instance.
+- **Squeezed text** (`scaleX()`, `Tz`): a trace reports the horizontal size
+  only. `outline_pdf.py` takes the vertical size from the character boxes, so
+  outlined squeezed text keeps its height instead of coming out short and wide.
 - **Outlining draws text on top**: anything originally layered over text ends
   up under it. Check the proof.
 - **CMYK**: this pipeline outputs RGB. Office and digital presses convert fine;

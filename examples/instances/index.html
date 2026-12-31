@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Many font instances regression page</title>
+<!-- Seventeen weights of one variable family become seventeen embedded instances,
+     named "...-1" to "...-17". Text traces cut font names at 24 characters, so
+     "...-10" to "...-17" arrive looking like "...-1". One line is squeezed with
+     scaleX(), which a trace reports only as a smaller size. The outlined copy must
+     match the vector PDF glyph for glyph. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #fff; }
+  .page { position: relative; width: 384px; height: 576px; font-family: Montserrat, sans-serif; color: #111; }
+  .w { position: absolute; left: 24px; font-size: 20px; line-height: 1; white-space: nowrap; }
+  .sq { position: absolute; left: 24px; top: 520px; font: 600 40px/1 Montserrat, sans-serif;
+        transform: scaleX(0.8); transform-origin: 0 0; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="w" style="top:12px;font-weight:100">Weight 100 Hamburgefonts</div>
+  <div class="w" style="top:41px;font-weight:150">Weight 150 Hamburgefonts</div>
+  <div class="w" style="top:70px;font-weight:200">Weight 200 Hamburgefonts</div>
+  <div class="w" style="top:99px;font-weight:250">Weight 250 Hamburgefonts</div>
+  <div class="w" style="top:128px;font-weight:300">Weight 300 Hamburgefonts</div>
+  <div class="w" style="top:157px;font-weight:350">Weight 350 Hamburgefonts</div>
+  <div class="w" style="top:186px;font-weight:400">Weight 400 Hamburgefonts</div>
+  <div class="w" style="top:215px;font-weight:450">Weight 450 Hamburgefonts</div>
+  <div class="w" style="top:244px;font-weight:500">Weight 500 Hamburgefonts</div>
+  <div class="w" style="top:273px;font-weight:550">Weight 550 Hamburgefonts</div>
+  <div class="w" style="top:302px;font-weight:600">Weight 600 Hamburgefonts</div>
+  <div class="w" style="top:331px;font-weight:650">Weight 650 Hamburgefonts</div>
+  <div class="w" style="top:360px;font-weight:700">Weight 700 Hamburgefonts</div>
+  <div class="w" style="top:389px;font-weight:750">Weight 750 Hamburgefonts</div>
+  <div class="w" style="top:418px;font-weight:800">Weight 800 Hamburgefonts</div>
+  <div class="w" style="top:447px;font-weight:850">Weight 850 Hamburgefonts</div>
+  <div class="w" style="top:476px;font-weight:900">Weight 900 Hamburgefonts</div>
+  <div class="sq">SQUEEZED 80%</div>
+</div>
+</body>
+</html>
